@@ -1,0 +1,281 @@
+\documentclass[12pt]{article}
+
+% pacotes obrigatorios e formatacao
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage[margin=2cm]{geometry} % margem minima de 2cm exigida pela metodologia
+\usepackage{times} % fonte times new roman
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{citapurple}{HTML}{6A1B9A} % tom roxo escuro
+% configuracao de links (hierarquia e cores)
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,       % cor para sumario, figuras (\ref) e secoes
+    urlcolor=blue,         % cor para links de internet (\url, \href)
+    citecolor=citapurple,  % cor para citacoes bibliograficas (\cite) em roxo
+    pdftitle={Mapa Maroto - WriteUp},
+}
+
+
+% configuracao dos blocos de codigo (monoespacado com fundo destacado)
+\definecolor{codebg}{gray}{0.95}
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    frameround=tttt,
+    framesep=5pt,
+    rulecolor=\color{gray!30},
+    showstringspaces=false,
+    keywordstyle=\color{blue},
+    captionpos=b,
+    inputencoding=utf8,
+    extendedchars=true
+}
+
+% configuracao de cabecalho e rodape
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small \textit{Mapa Maroto - TAC}}
+\rhead{\small \textit{Autores: Lurian, Guilherme, Pedro e João Thiago}}
+\rfoot{\thepage} % numeracao de paginas obrigatoria
+
+\begin{document}
+
+% 2.1. capa
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    
+    {\Huge \textbf{Mapa Maroto: Write Up}}\\[0.5cm]
+    {\large \textbf{Plataforma:} TAC}\\[1.5cm]
+    
+    \vfill
+    
+    % espaco dedicado para logotipo (plataforma, unbreakable ou da máquina)
+    \begin{figure}[H]
+        \centering
+        % substitua 'example-image' pelo arquivo da logo na pasta do projeto
+        \includegraphics[width=0.32\textwidth]{unbreakableLogo_3.png} 
+    \end{figure}
+    
+    \vfill
+    
+    \begin{table}[h!]
+        \centering
+        \small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{ll}
+            \textbf{Máquina / Desafio:} & Mapa Maroto \\
+            \textbf{Dificuldade:}       & Fácil \\
+            \textbf{Data de Resolução:} & 20/11/2026 \\
+            \textbf{Autor:}             & Lurian \\
+            \textbf{Matrícula:}         & [MATRÍCULA] \\
+            \textbf{Autor:}             & Guilherme \\
+            \textbf{Matrícula:}         & [MATRÍCULA] \\
+            \textbf{Autor:}             & Pedro \\
+            \textbf{Matrícula:}         & [MATRÍCULA] \\
+            \textbf{Autor:}             & João Thiago \\
+            \textbf{Matrícula:}         & [MATRÍCULA] \\
+        \end{tabular}
+    \end{table}
+    
+    \vspace*{1.5cm}
+    {\large \today}
+\end{titlepage}
+
+\newpage
+
+% 2.2. sumario
+% indice gerado automaticamente com numeracao de paginas
+\tableofcontents
+\newpage
+
+% 2.3. visao geral
+% paragrafo descrevendo o vetor principal de ataque sem spoiler detalhado.
+% deve responder: o que e o desafio, qual a superficie explorada e o caminho geral ate o objetivo.
+\section{Visão Geral}
+A máquina apresenta um cenário focado na exploração de falhas em aplicações web e configurações inadequadas no sistema operacional. O acesso inicial foi obtido através da identificação de vulnerabilidades na autenticação da aplicação, permitindo a execução remota de código. Em seguida, a escalada de privilégios explorou permissões locais mal configuradas para obter controle total do servidor como \texttt{root}.
+
+
+% 2.4. reconhecimento
+% resultados da enumeracao externa: portas abertas, servicos e versoes relevantes identificadas.
+% incluir comandos executados em blocos de codigo e outputs truncados pertinentes.
+% regra: nao incluir informacoes obtidas apos o foothold inicial.
+\section{Reconhecimento}
+
+Iniciou-se a varredura de portas com o Nmap para mapear os servicos ativos no alvo, seguindo as diretrizes descritas em \cite{ref1}:
+
+\begin{lstlisting}[caption={Varredura de portas com Nmap}, label={lst:nmap}]
+nmap -sV <TARGET_IP>
+\end{lstlisting}
+
+O resultado da varredura pode ser visualizado na Figura \ref{fig:nmap}, evidenciando os serviços encontrados.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{nmap.png}
+    \caption{Serviços identificados no alvo via Nmap.}
+    \label{fig:nmap}
+\end{figure}
+
+Entre os serviços expostos, destacaram-se um servidor \textbf{FTP (vsFTPd 3.0.5)} na porta \texttt{21}, serviços \textbf{SSH} (portas \texttt{22} e \texttt{2222}) e servidores \textbf{HTTP Apache} (portas \texttt{80} e \texttt{8080}). O vetor de entrada priorizado foi o serviço FTP, por permitir \textbf{login anônimo}.
+
+% 2.5. exploracao
+% descricao tecnica detalhada do vetor de entrada e raciocinio que levou a vulnerabilidade.
+% incluir scripts, exploits ou payloads utilizados (comentados) e justificativa dos passos.
+% prints obrigatorios evidenciando o acesso inicial obtido (com placeholder para dados sensiveis).
+\section{Exploração}
+
+\subsection{Acesso anônimo ao FTP}
+
+A varredura indicou que o serviço \texttt{vsFTPd 3.0.5} permitia autenticação anônima. Conectou-se ao serviço utilizando o usuário \texttt{anonymous} com senha em branco, obtendo acesso ao diretório \texttt{pub}, conforme a Figura \ref{fig:ftp}.
+
+\begin{lstlisting}[caption={Login anônimo e listagem do diretório FTP}, label={lst:ftp}]
+ftp mapa_maroto.thm
+# Name: anonymous
+# Password: (em branco)
+ftp> cd pub
+ftp> ls
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{ftp_exploration.png}
+    \caption{Acesso anônimo ao FTP e conteúdo do diretório \texttt{pub}.}
+    \label{fig:ftp}
+\end{figure}
+
+O diretório continha dois arquivos: \texttt{hogwarts.txt} e \texttt{Sala\_Sonserina.txt}. Os arquivos foram baixados para a máquina atacante para análise:
+
+\begin{lstlisting}[caption={Download dos arquivos via curl}, label={lst:download}]
+curl -o hogwarts.txt "ftp://anonymous:@mapa_maroto.thm/pub/hogwarts.txt"
+curl -o Sala_Sonserina.txt "ftp://anonymous:@mapa_maroto.thm/pub/Sala_Sonserina.txt"
+\end{lstlisting}
+
+\subsection{Análise dos artefatos}
+
+O arquivo \texttt{hogwarts.txt} (Figura \ref{fig:recado}) consistia em uma mensagem temática endereçada ao \textbf{``Sr. Black''}, sugerindo o nome de usuário \texttt{sirius} (Sirius Black). A mensagem continha ainda um ``passe'' de 64 caracteres hexadecimais, correspondente a um \textbf{hash SHA-256}:
+
+\begin{lstlisting}[caption={Passe contido em hogwarts.txt}, label={lst:hash}]
+a2aa4b7065fe3bb83474ef2290c7ee1f98c017f61761529c3a1d806786c661a1
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{recado_maroto.png}
+    \caption{Mensagem ``Recado do Maroto'' com o usuário sugerido e o hash da senha.}
+    \label{fig:recado}
+\end{figure}
+
+O arquivo \texttt{Sala\_Sonserina.txt} (Figura \ref{fig:sonserina}) continha 10.501 linhas codificadas em \textbf{Base64}. Ao decodificar, revelou-se uma \textbf{wordlist personalizada} com combinações de ano e termos do universo Harry Potter (ex.: \texttt{1990Accio}, \texttt{1990Alohomora}). A codificação em Base64 é apenas uma ofuscação, não criptografia, sendo trivialmente reversível:
+
+\begin{lstlisting}[caption={Decodificação da wordlist Base64}, label={lst:wordlist}]
+$ base64 -d Sala_Sonserina.txt > wordlist.txt
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{sala_sonserina.png}
+    \caption{Conteúdo codificado em Base64 do arquivo Sala\_Sonserina.txt.}
+    \label{fig:sonserina}
+\end{figure}
+
+A hipótese inicial, a partir dos dois artefatos, foi tratar a wordlist decodificada como candidatos de senha e o passe de 64 hexadecimais de \texttt{hogwarts.txt} como um hash SHA-256 a ser quebrado offline para recuperar a senha em texto claro do usuário \texttt{sirius}. Essa hipótese, contudo, foi testada e revista, conforme descrito a seguir.
+
+\subsection{Quebra do hash: tentativa e reinterpretação do passe}
+
+Seguindo a hipótese inicial, tentou-se quebrar o passe \textit{offline} com o \texttt{hashcat}, utilizando o modo \texttt{1400} (SHA-256) e a wordlist decodificada como dicionário:
+
+\begin{lstlisting}[caption={Tentativa de quebra com hashcat}, label={lst:hashcat}]
+hashcat -m 1400 -a 0 hash.txt wordlist.txt
+\end{lstlisting}
+
+A tentativa retornou \texttt{Status: Exhausted} com \texttt{Recovered: 0/1} (Figura \ref{fig:hashcat}), indicando que \textbf{nenhuma} das 10.501 palavras da wordlist possui SHA-256 igual ao passe. O resultado negativo foi confirmado testando-se também outros algoritmos de 64 caracteres hexadecimais (SHA3-256, BLAKE2s e SHA-512/256), todos sem correspondência.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{hashcat.png}
+    \caption{Tentativa de quebra com hashcat: \texttt{Status: Exhausted}, sem correspondência na wordlist.}
+    \label{fig:hashcat}
+\end{figure}
+
+\subsection{Enumeração web e descoberta do formulário de login}
+
+A análise dos artefatos do FTP indicou que a wordlist seria munição para \textit{brute-force} de algum serviço. Prosseguiu-se, então, com a enumeração dos servidores HTTP. A porta \texttt{80} respondia \texttt{404} ao acesso direto por IP, mas servia uma página apenas quando requisitada pelo \textit{virtual host} \texttt{mapa\_maroto.thm}:
+
+\begin{lstlisting}[caption={Acesso ao vhost na porta 80}, label={lst:vhost}]
+curl -i http://mapa_maroto.thm/
+# HTTP/1.1 200 OK  (via IP direto retorna 404)
+\end{lstlisting}
+
+A página exibe um formulário de login temático (``Mapa do Maroto''), com um único campo de senha (\texttt{name="password"}) que submete via \texttt{POST} para \texttt{login.php}. O texto ``\textit{Rato, qual é a sua senha?}'' referencia o personagem Pettigrew (Rabicho), e o botão usa a frase ``\textit{Juro solenemente não fazer nada de bom}'', conforme a Figura \ref{fig:login}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{login_mapamaroto.png}
+    \caption{Formulário de login servido na porta 80 via vhost \texttt{mapa\_maroto.thm}.}
+    \label{fig:login}
+\end{figure}
+
+A inspeção do código-fonte da página revelou um comentário HTML oculto apontando para um arquivo (Figura \ref{fig:dica}):
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{dica_html_mapamaroto.png}
+    \caption{Dica em comentário HTML indicando o arquivo \texttt{/Capa\_da\_invisibilidade.txt}.}
+    \label{fig:dica}
+\end{figure}
+
+O arquivo \texttt{/Capa\_da\_invisibilidade.txt} continha a mesma wordlist em texto claro, porém com \textbf{10.502 linhas} --- uma a mais que a versão obtida no FTP (10.501). A linha anômala, destoante dos demais termos do universo Harry Potter, era a frase de encerramento do Mapa do Maroto:
+
+\begin{lstlisting}[caption={Linha exclusiva da wordlist servida na web}, label={lst:senha}]
+Malfeito feito!
+\end{lstlisting}
+
+Essa frase constitui o candidato mais forte à senha do formulário de login, por destoar da wordlist e completar o par ritual do Mapa do Maroto (``Juro solenemente não fazer nada de bom'' / ``Malfeito feito!'').
+
+% 2.6. movimentacao lateral (se aplicavel)
+% aplicavel quando ha multiplos usuarios no sistema ou necessidade de pivoting entre servicos.
+% detalhar a escalada horizontal com comandos, raciocinio e evidencias necessarias.
+\section{Movimentação Lateral}
+
+
+% 2.7. escalada de privilegios
+% descrever o vetor de privesc vertical, o processo de enumeracao local que o revelou
+% (ex: linpeas, sudo -l, capabilities, binarios suid) e a exploracao realizada.
+% incluir o comando final e captura que comprove o acesso root/system e as flags com placeholder.
+\section{Escalada de Privilégios}
+
+
+% 2.8. conclusao
+% resumo tecnico de 3 a 5 linhas sintetizando a cadeia de exploracao completa,
+% do reconhecimento a captura final da flag.
+\section{Conclusão}
+
+\section{Referências}
+
+% 2.9. referencias
+% espaco destinado as fontes utilizadas para a exploracao:
+% links dos repositorios de exploits publicos, documentacoes e cves correspondentes.
+\begin{thebibliography}{9}
+    \bibitem{ref1}
+    \textbf{OWASP / CVE / Nome da Vulnerabilidade}: Breve descrição técnica do vetor abordado, documentação ou payload de referência. \\
+    Disponível em: \url{https://exemplo.com/artigo-ou-documentacao}
+    
+    \bibitem{ref2}
+    \textbf{Repositório / Autor do Exploit}: Detalhes do exploit público, script ou ferramenta utilizada durante a exploração. \\
+    Disponível em: \url{https://github.com/exemplo/repositorio-exploit}
+
+\end{thebibliography}
+
+\end{document}
