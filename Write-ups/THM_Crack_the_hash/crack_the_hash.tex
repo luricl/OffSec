@@ -1,0 +1,301 @@
+\documentclass[12pt]{article} % Corpo do texto em tamanho 12
+
+% --- Configurações de Margem e Fonte ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper, margin=2cm]{geometry} % Margem mínima de 2cm em todos os lados
+\usepackage{times} % Fonte Times New Roman
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{titlesec} % Pacote para personalizar tamanhos de títulos
+\usepackage{float}
+
+% --- Configuração de Tamanho de Títulos ---
+% Títulos de seção (14pt ou 16pt). Definido aqui como 16pt para destaque.
+\titleformat{\section}{\normalfont\Large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{1em}{}
+
+% --- Configuração de Blocos de Código (Fonte Monoespaçada) ---
+\definecolor{codebg}{gray}{0.95} % Fundo cinza claro
+\lstset{
+    basicstyle=\ttfamily\small, % Fonte monoespaçada
+    backgroundcolor=\color{codebg},
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{black!30},
+    showstringspaces=false,
+    captionpos=b % Legenda abaixo do bloco
+}
+
+% --- Cabeçalho e Rodapé ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{Crack The Hash - Lurian Lima} % Nome do desafio e autor no cabeçalho
+\fancyhead[R]{Write-Up}
+\fancyfoot[C]{\thepage} % Numeração de páginas obrigatória
+
+\begin{document}
+
+% --- Capa ---
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    {\Huge \textbf{Write-Up de Segurança Ofensiva} \par}
+    \vspace{1.5cm}
+    {\Large \textbf{Desafio:} Crack the Hash \par}
+    {\large \textbf{Plataforma:} Try Hack Me \par}
+    {\large \textbf{Autor:} Lurian Lima \par}
+    \vspace{2cm}
+    {\large \textbf{Data de Resolução:} \today \par}
+    \vfill
+\end{titlepage}
+
+% --- Sumário ---
+\tableofcontents
+\newpage
+
+% ---------------
+% Resultados da enumeração. Use o comando abaixo para inserir screenshots:
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.8\textwidth]{screenshot_nmap.png}
+%     \caption{Legenda descritiva da imagem inserida imediatamente após o texto.}
+% \end{figure}
+
+% \begin{lstlisting}[caption={Comando de exploração utilizado}]
+% # Exemplo de bloco de código com fundo destacado
+% nmap -sV -sC -oN scan.txt 10.10.10.10
+% \end{lstlisting}
+% ---------------
+
+% --- 2.3 Visão Geral ---
+\section{Visão Geral}
+O desafio \textit{Crack the Hash}, da plataforma TryHackMe, consiste em um conjunto de hashes de senhas que devem ser identificadas e quebradas. Não há exploração de serviços ou máquinas remotas: a superfície de ataque é inteiramente offline, voltada à criptoanálise prática de hashes.
+
+O caminho geral seguido em cada caso foi o mesmo. Primeiro, a \textbf{identificação} do algoritmo, a partir do comprimento e do formato da hash (e, quando disponível, da dica fornecida pelo desafio). Em seguida, a escolha da \textbf{estratégia de ataque}: ataque por wordlist (com a \textit{rockyou.txt}) para senhas comuns; wordlist combinada com regras (\textit{rules}) quando a senha é uma variação de uma palavra de dicionário; e ataque por máscara quando o comprimento e o conjunto de caracteres da senha são conhecidos. A ferramenta principal utilizada foi o \textit{Hashcat}, complementada por serviços online para as hashes mais triviais.
+
+Dois pontos merecem destaque e são detalhados na seção de exploração: a ambiguidade de hashes com o mesmo comprimento (uma hash de 32 caracteres hexadecimais pode ser MD5, NTLM ou MD4) e o impacto do algoritmo no tempo de quebra (funções deliberadamente lentas, como \textit{bcrypt} e \textit{SHA-512 Crypt}, são ordens de magnitude mais custosas que hashes rápidas como MD5 ou SHA-1).
+
+% --- 2.5 Exploração ---
+\section{Exploração}
+% Descrição técnica do vetor de entrada. Deve incluir o raciocínio que levou à identificação da vulnerabilidade,
+% os payloads ou scripts utilizados (comentados), exploits públicos utilizados e os outputs que confirmam o
+% acesso. Cada passo deve ser justificado, não apenas listado.
+
+A sala contém algumas hashes que precisam ser quebradas. A forma como cada hash foi identificada e quebrada está registrada abaixo:
+
+\subsection{Hashes do TryHackMe}
+
+\begin{itemize}
+    \item \textbf{Hash 1: 482c811da5d5b4bc6d497ffa98491e38}
+    \begin{itemize}
+        \item \textbf{Tipo:} MD5
+        \item \textbf{Identificação:} Usando o site \textit{Name That Hash}\footnote{\url{https://nth.skerritt.blog/}}
+        \item \textbf{Crack:} Utilizando o site \textit{MD5 Encrypt/Decrypt}\footnote{\url{https://10015.io/tools/md5-encrypt-decrypt}}  permite reverver a hash facilmente
+    \end{itemize}
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.8\textwidth]{img/md5_decrypt_hash1.png}
+        \caption{Resultado da quebra da Hash 1 no site MD5 Encrypt/Decrypt}
+    \end{figure}
+
+    \item \textbf{Hash 2: CBFDAC6008F9CAB4083784CBD1874F76618D2A97}
+    \begin{itemize}
+        \item \textbf{Tipo: } SHA-1
+        \item \textbf{Identificação: } \textit{Name That Hash}\footnote{\url{https://nth.skerritt.blog/}}
+        \item \textbf{Crack: } Usando o seguinte comando do \textit{Hash Cat} \footnote{\url{https://www.kali.org/tools/hashcat/}}:
+    \end{itemize}
+
+\begin{lstlisting}[caption={Comando do Hash Cat usado para quebrar a hash do tipo SHA-1.}]
+hashcat -m 100 -a 0 -o <PATH-ARQUIVO-DE-SAiDA>.txt <ARQUIVO-CONTENDO-A-HASH>.txt <PATH-WORDLIST>.txt
+\end{lstlisting}
+\label{hashcat:1}
+
+     A flag \textit{-m 100} corresponde ao tipo SHA-1 e o modo de ataque \textit{-a 0} representa o tipo Dictionary/Wordlist
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.8\textwidth]{img/sha1_craked_has2.png}
+        \caption{Quebra da Hash 2 usando o Hash Cat}
+    \end{figure}
+
+    \item \textbf{Hash 3: 1C8BFE8F801D79745C4631D09FFF36C82AA37FC4CCE4FC946683D7B336B63032}
+    \begin{itemize}
+        \item \textbf{Tipo:} SHA-256
+        \item \textbf{Identificação:} \textit{Name That Hash}\footnote{\url{https://nth.skerritt.blog/}}
+        \item \textbf{Crack: } Usando mesmo comando anterior\ref{hashcat:1} do \textit{Hash Cat}, com a flag \textit{-m 1400}.
+    \end{itemize}
+
+    \item \textbf{Hash 4: \$2y\$12\$Dwt1BZj6pcyc3Dy1FWZ5ieeUznr71EeNkJkUlypTsgbX1H68wsRom}
+    \begin{itemize}
+        \item \textbf{Tipo:} Blowfish(OpenBSD)
+        \item \textbf{Identificação:} \textit{Name That Hash}\footnote{\url{https://nth.skerritt.blog/}}
+        \item \textbf{Crack: } Usando mesmo comando anterior\ref{hashcat:1} do \textit{Hash Cat}, com a flag \textit{-m 3200}.
+    \end{itemize}
+
+    \item \textbf{Hash 5: 279412f945939ba78ce0758d3fd83daa}
+    \begin{itemize}
+        \item \textbf{Tipo:} MD4
+        \item \textbf{Identificação:} Utilizando ferramentas de identificação de hashes, foi possível observar que a hash poderia corresponder a diferentes algoritmos, incluindo MD4. O tipo utilizado para a quebra foi MD4.
+        \item \textbf{Crack:} Um ataque por wordlist simples com a flag \textit{-m 900} (MD4) resultou em \textit{Exhausted}, ou seja, toda a \textit{rockyou.txt} foi percorrida sem encontrar correspondência. Isso indica que a senha não é uma palavra pura da wordlist, mas sim uma variação (letra maiúscula e dígitos ao final). Por isso, foi necessário aplicar um conjunto de regras (\textit{rules}), que gera mutações de cada palavra da wordlist:
+    \end{itemize}
+
+\begin{lstlisting}[caption={Ataque por wordlist com regras (best66) do Hashcat para quebrar a hash MD4.}]
+hashcat -m 900 -a 0 -r /usr/share/hashcat/rules/best66.rule -o cracked5.txt hash5.txt ~/wordlists/rockyou.txt
+\end{lstlisting}
+
+    A flag \textit{-m 900} corresponde ao MD4 e a opção \textit{-r} aplica o arquivo de regras \textit{best66.rule}, que realiza mutações comuns (capitalização, inserção de dígitos ao final, etc.) sobre cada palavra da wordlist. Dessa forma, a hash foi quebrada, revelando o valor \texttt{Eternity22}.
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.8\textwidth]{img/crack_5.png}
+        \caption{Quebra da Hash 5 (MD4) usando wordlist com regras no Hashcat}
+    \end{figure}
+
+    \item \textbf{Hash 6: F09EDCB1FCEFC6DFB23DC3505A882655FF77375ED8AA2D1C13F640FCCC2D0C85} \begin{itemize} 
+        \item \textbf{Tipo:} SHA-256 
+        \item \textbf{Identificação:} \textit{Name the hash}. 
+        \item \textbf{Crack:} Utilizando o mesmo comando anterior \ref{hashcat:1} do \textit{Hashcat}, com a flag \textit{-m 1400}, correspondente ao SHA-256. Um ataque por wordlist simples com a \textit{rockyou.txt} foi suficiente, revelando o valor \texttt{paule}.
+    \end{itemize}
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.8\textwidth]{img/crack_6.png}
+        \caption{Quebra da Hash 6 (SHA-256) usando o Hashcat}
+    \end{figure}
+
+    \item \textbf{Hash 7: 1DFECA0C002AE40B8619ECF94819CC1B} 
+    \begin{itemize} \item \textbf{Tipo:} NTLM
+        \item\textbf{Identificação:} Inicialmente, as ferramentas de identificação apresentaram a possibilidade de a hash ser MD5. Entretanto, ao utilizar o formato NTLM no \textit{Hashcat}, a hash foi quebrada mais rapidamente como NTLM, com base na dica do TryHackMe. 
+        \item\textbf{Crack:} Utilizando o mesmo comando anterior \ref{hashcat:1} do \textit{Hashcat}, com a flag \textit{-m 1000}, correspondente ao NTLM. Um ataque por wordlist simples com a \textit{rockyou.txt} foi suficiente, revelando o valor \texttt{n63umy8lkf4i}.
+    \end{itemize}
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.8\textwidth]{img/crack_7.png}
+        \caption{Quebra da Hash 7 (NTLM) usando o Hashcat}
+    \end{figure}
+
+    \item \textbf{Hash 8: \$6\$aReallyHardSalt\$6WKUTqzq.UQQmrm0p/T7MPpMbGNnzXPMAXi4bJMl9be.cfi3/qxIf.hsGpS41BqMhSrHVXgMpdjS6xeKZAs02.} 
+    \begin{itemize} 
+        \item\textbf{Tipo:} SHA-512
+        \item \textbf{Identificação:} A estrutura da hash indica o formato \textit{SHA512 Crypt}, caracterizado pelo prefixo \texttt{\$6\$}. A hash possui o salt \texttt{aReallyHardSalt}. 
+        \item\textbf{Crack:} Utilizando o \textit{Hashcat} com a flag \textit{-m 1800}, correspondente ao SHA-512 Crypt. Diferentemente de outras hashes, o salt \textbf{não} é removido: a string completa no formato \texttt{\$6\$salt\$hash} é mantida no arquivo de entrada, pois o próprio \textit{Hashcat} extrai o salt a partir dela. Como o SHA-512 Crypt é uma função deliberadamente lenta (5000 iterações por tentativa), utilizou-se também a flag \textit{-w 3} (perfil de carga elevado):
+    \end{itemize}
+
+\begin{lstlisting}[caption={Ataque por wordlist do Hashcat para quebrar a hash SHA-512 Crypt.}]
+hashcat -m 1800 -a 0 -w 3 -o cracked8.txt hash8.txt ~/wordlists/rockyou.txt
+\end{lstlisting}
+
+    \item \textbf{Hash 9: e5d8870e5bdd26602cab8dbe07a942c8669e56d6} \begin{itemize} 
+        \item\textbf{Tipo:} SHA-1 com salt
+        \item\textbf{Identificação:} Utilizando uma ferramenta de identificação de hashes, a hash foi identificada como SHA-1. O salt utilizado é \texttt{tryhackme}.
+        \item\textbf{Crack:} Utilizando o mesmo comando anterior \ref{hashcat:1} do \textit{Hashcat}, com a flag \textit{-m 110}, correspondente ao formato SHA-1 com salt.
+    \end{itemize}
+\end{itemize}
+
+\subsection{Hashes do Aprender3}
+
+Além disso, temos hashes do Aprender3, que serão apresentadas a seguir:
+
+\begin{itemize}
+    \item \textbf{Hash 1: 482c811da5d5b4bc6d497ffa98491e38}
+    \begin{itemize} 
+        \item\textbf{Tipo:} MD5
+        \item\textbf{Identificação:} Utilizando o site \textit{Name That Hash}\footnote{\url{https://nth.skerritt.blog/}}, a hash foi identificada como MD5.
+        \item\textbf{Crack:} Utilizando o site \textit{MD5 Encrypt/Decrypt}\footnote{\url{https://10015.io/tools/md5-encrypt-decrypt}}, foi possível encontrar facilmente o valor original.
+        \item \textbf{Valor: } \texttt{password123}
+    \end{itemize}
+
+    \item \textbf{Hash 2: 861c4f67e887dec85292d36ab05cd7a1a7275228}     \begin{itemize}
+        \item\textbf{Tipo:} SHA-1
+        \item\textbf{Identificação:} Utilizando o site \textit{Name That Hash}\footnote{\url{https://nth.skerritt.blog/}}, a hash foi identificada como SHA-1.
+        \item\textbf{Crack:} Utilizando o \textit{Hashcat}\footnote{\url{https://www.kali.org/tools/hashcat/}} em modo de ataque por wordlist: 
+        \item \textbf{Valor: } \texttt{easy}
+    \end{itemize}
+
+    \item \textbf{Hash 3: 4149c5cc4c378444d116d65ad5ba4099}
+    \begin{itemize}
+        \item \textbf{Tipo:} MD4
+        \item \textbf{Identificação:} Por ter 32 caracteres hexadecimais, a hash é ambígua: ferramentas como o \textit{Name That Hash}\footnote{\url{https://nth.skerritt.blog/}} a apontam como MD5, mas o mesmo formato corresponde também a NTLM e MD4. Um ataque por máscara cobrindo \textbf{todo} o espaço de 6 caracteres (letras e números) como MD5 resultou em \textit{Exhausted}, sem encontrar correspondência. O mesmo ocorreu com NTLM. A quebra só foi bem-sucedida ao tratar a hash como \textbf{MD4}.
+        \item \textbf{Crack:} Como a dica informa que a senha possui exatamente 6 caracteres e contém apenas letras e números, foi utilizado um ataque por máscara do \textit{Hashcat}, definindo um conjunto personalizado com letras minúsculas, maiúsculas e números, sobre o algoritmo MD4:
+    \end{itemize}
+
+\begin{lstlisting}[caption={Ataque por máscara do Hashcat (MD4) para uma senha de 6 caracteres composta por letras e números.}]
+hashcat -m 900 -a 3 -1 ?l?u?d -o cracked_ap3.txt hash_ap3.txt "?1?1?1?1?1?1"
+\end{lstlisting}
+
+A flag \textit{-m 900} corresponde ao MD4, enquanto \textit{-a 3} representa o ataque por máscara. A opção \textit{-1 ?l?u?d} cria um conjunto personalizado contendo letras minúsculas, letras maiúsculas e números. A máscara \texttt{?1?1?1?1?1?1} restringe a busca a exatamente 6 caracteres. Dessa forma, a hash foi quebrada, revelando o valor \texttt{0ffs3c}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{img/crack_apr3.png}
+    \caption{Quebra da Hash 3 do Aprender3 (MD4) usando ataque por máscara no Hashcat}
+\end{figure}
+
+\vspace{0.5em}
+\noindent\textbf{Observação:} este caso ilustra que uma hash de 32 caracteres hexadecimais é ambígua entre MD5, NTLM e MD4. Quando a busca por máscara em MD5 esgota todo o espaço que deveria conter a senha sem sucesso, convém testar os demais algoritmos antes de suspeitar da própria hash.
+
+    \item \textbf{Hash 4: cdeb746ec095149627348b61d4140fc58b745875}
+    \begin{itemize}
+        \item \textbf{Tipo:} HMAC-SHA1
+        \item \textbf{Identificação:} A própria dica do desafio informa o tipo \textit{HMAC-SHA1}, acompanhado do salt \texttt{satech}.
+        \item \textbf{Crack:} O \textit{Hashcat} possui dois modos para HMAC-SHA1: \textit{-m 150} (a chave é a senha) e \textit{-m 160} (a chave é o salt). Como o desafio fornece um salt fixo, utilizou-se o modo \textit{-m 160}. O arquivo de entrada deve estar no formato \texttt{hash:salt}:
+    \end{itemize}
+
+\begin{lstlisting}[caption={Ataque por wordlist do Hashcat para quebrar a hash HMAC-SHA1 (chave = salt).}]
+echo "cdeb746ec095149627348b61d4140fc58b745875:satech" > hash_hmac.txt
+hashcat -m 160 -a 0 -o cracked_hmac.txt hash_hmac.txt ~/wordlists/rockyou.txt
+\end{lstlisting}
+
+A flag \textit{-m 160} corresponde ao HMAC-SHA1 em que a chave é o salt (\texttt{satech}) e a mensagem é a senha, enquanto \textit{-a 0} representa o ataque por wordlist. Dessa forma, a hash foi quebrada, revelando o valor \texttt{ovelha}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{img/cracked_hmac.png}
+    \caption{Quebra da Hash 4 do Aprender3 (HMAC-SHA1) usando o Hashcat}
+\end{figure}
+
+    \item \textbf{Hash 5: 362fda2183b7ac73400a83f6ab2c359451e48adf6c3d46a2963ee2abdf852912}
+    \begin{itemize}
+        \item \textbf{Tipo:} SHA-256
+        \item \textbf{Identificação:} A hash possui 64 caracteres hexadecimais (256 bits), o que corresponde ao SHA-256.
+        \item \textbf{Crack:} Como a dica informa que a senha possui exatamente 6 caracteres contendo apenas letras minúsculas e números, foi utilizado um ataque por máscara do \textit{Hashcat}, com um conjunto personalizado de letras minúsculas e dígitos:
+    \end{itemize}
+
+\begin{lstlisting}[caption={Ataque por máscara do Hashcat (SHA-256) para uma senha de 6 caracteres com letras minúsculas e números.}]
+hashcat -m 1400 -a 3 -1 ?l?d -o cracked_sha256.txt hash_sha256.txt "?1?1?1?1?1?1"
+\end{lstlisting}
+
+A flag \textit{-m 1400} corresponde ao SHA-256 e \textit{-a 3} representa o ataque por máscara. A opção \textit{-1 ?l?d} cria um conjunto personalizado contendo letras minúsculas e números, e a máscara \texttt{?1?1?1?1?1?1} restringe a busca a exatamente 6 caracteres. Dessa forma, a hash foi quebrada, revelando o valor \texttt{sawctf}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{img/cracked_sha256.png}
+    \caption{Quebra da Hash 5 do Aprender3 (SHA-256) usando ataque por máscara no Hashcat}
+\end{figure}
+
+
+\end{itemize}
+
+% --- 2.8 Conclusão ---
+\section{Conclusão}
+O desafio reforça que a quebra de uma hash depende de três decisões encadeadas: identificar corretamente o algoritmo, escolher a estratégia de ataque adequada (wordlist, wordlist com regras ou máscara) e dimensionar o esforço conforme o custo do algoritmo. As hashes rápidas (MD5, SHA-1, SHA-256, NTLM, MD4) foram quebradas em segundos a poucos minutos, enquanto as funções projetadas para serem lentas (\textit{bcrypt} e \textit{SHA-512 Crypt}) exigem tempo significativamente maior em CPU.
+
+O caso mais instrutivo foi o da hash \texttt{4149c5cc...}: um ataque exaustivo em todo o espaço de 6 caracteres como MD5 esgotou sem sucesso, assim como em NTLM, e a quebra só ocorreu ao tratá-la como MD4. Isso demonstra que, diante de uma hash ambígua, o esgotamento de um espaço que deveria conter a senha é um forte indício de que o algoritmo assumido está incorreto, e não de que a hash esteja errada.
+
+% --- 2.9 Referências ---
+\section{Referências}
+\begin{itemize}
+    \item \textbf{TryHackMe --- Crack The Hash:} \url{https://tryhackme.com/room/crackthehash}
+    \item \textbf{Hashcat (documentação e modos de hash):} \url{https://hashcat.net/wiki/doku.php?id=example_hashes}
+    \item \textbf{Name That Hash:} \url{https://nth.skerritt.blog/}
+    \item \textbf{Wordlist rockyou.txt (SecLists):} \url{https://github.com/danielmiessler/SecLists}
+    \item \textbf{MD5 Encrypt/Decrypt:} \url{https://10015.io/tools/md5-encrypt-decrypt}
+\end{itemize}
+
+\end{document}
